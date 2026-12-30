@@ -224,7 +224,7 @@ const blobRest = (() => {
   const n = p.length / 3, leg = new Float32Array(n), arm = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], dA = dArm(x, y, z), r = Math.min(dLeg(x, y, z), dBody(x, y, z));
-    arm[i] = cl((r - dA) / .1 + .4) * cl((1.1 - y) / .35); leg[i] = (1 - arm[i]) * cl((.6 - y) / .4) * cl(Math.abs(x) / .06) * (CAKED ? 1 - cl((-z - .3) / .25) : 1);
+    arm[i] = cl((r - dA) / .1 + .4) * cl((1.1 - y) / .35); leg[i] = (1 - arm[i]) * cl((.6 - y) / .4) * (CAKED ? 1 - cl((-z - .3) / .25) : 1);
   }
   return { p: new Float32Array(p), ix, leg, arm };
 })();
@@ -251,7 +251,7 @@ export class Blob {
   point(x, y, z, leg, arm, out) {
     if (arm && this.raise[x > 0 ? 0 : 1]) { const e = x > 0 ? 1 : -1, a = e * this.raise[x > 0 ? 0 : 1] * arm * 1.35 * (1 - this.tuck[x > 0 ? 0 : 1]), c = Math.cos(a), n = Math.sin(a), dx = x - e * .4, dy = y - 1.06; x = e * .4 + dx * c - dy * n; y = 1.06 + dx * n + dy * c; } // arms swing up from the shoulder
     const x0 = x, y0 = y, z0 = z, s = this.squash, w = 1 / Math.sqrt(s), h = y / H, hh = h * h, k = x > 0 ? 0 : 1, sg = x > 0 ? 1 : -1; let Y = y * s, Z = z * w;
-    if (leg) { Y += this.legs[k][0] * leg; Z += this.legs[k][1] * leg; }
+    if (leg) { const m = cl(x0 / .14 + .5), [l, r] = this.legs; Y += (r[0] + (l[0] - r[0]) * m) * leg; Z += (r[1] + (l[1] - r[1]) * m) * leg; } // the goo between the legs moves with both of them
     if (arm) { const t = this.tuck[k] * arm; x += (sg * .42 - x) * t; Y += (.85 - Y) * t; Z += this.arms[k] * arm * (1.2 - y); x += sg * Math.abs(this.arms[k]) * .3 * arm; }
     let X = x * w;
     const mid = Math.max(0, 1 - ((y0 - .62) / .55) ** 2) * (1 - arm); X += this.belly.x * mid; Y += this.belly.y * mid; Z += this.belly.z * mid;
