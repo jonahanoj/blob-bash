@@ -1,0 +1,35 @@
+import { gooHex } from './textures.js';
+// The big map: real photos of the land and the caves taken from straight above, with markers you can switch off
+const X0 = -250, Z0 = -312, S = 500; // the photos cover S units
+
+// a doorway for the mines
+const door = (g, x, y, s) => { g.lineWidth = 2.6 * s; g.strokeStyle = '#4a2f1c'; g.fillStyle = '#1c1410'; g.beginPath(); g.moveTo(x - 5 * s, y + 5 * s); g.lineTo(x - 5 * s, y - 4 * s); g.lineTo(x + 5 * s, y - 4 * s); g.lineTo(x + 5 * s, y + 5 * s); g.closePath(); g.fill(); g.stroke(); };
+// a jar with one of his friends in it
+const cage = (g, x, y, s) => { g.lineWidth = 1.6 * s; g.strokeStyle = '#2b2a29'; g.fillStyle = '#e4f7ff'; g.beginPath(); g.roundRect(x - 6 * s, y - 7.5 * s, 12 * s, 15 * s, 2.5 * s); g.fill(); g.stroke(); g.fillStyle = gooHex('#7be01f'); g.beginPath(); g.arc(x, y + 1 * s, 4.3 * s, Math.PI, 0); g.lineTo(x + 4.3 * s, y + 5.6 * s); g.lineTo(x - 4.3 * s, y + 5.6 * s); g.fill(); g.fillStyle = '#2b2a29'; for (const e of [-1.6, 1.6]) { g.beginPath(); g.arc(x + e * s, y + .8 * s, .9 * s, 0, 7); g.fill(); } g.fillStyle = '#b98a5c'; g.fillRect(x - 6.6 * s, y - 9 * s, 13.2 * s, 3 * s); g.strokeRect(x - 6.6 * s, y - 9 * s, 13.2 * s, 3 * s); };
+
+/* ---------- the big map: M opens it. Drag to move, scroll or pinch to zoom ---------- */
+export function makeBigMap(box, level, maps, hooks) {
+  const el = box.querySelector('canvas'), g = el.getContext('2d'), $ = s => box.querySelector(s), view = { x: 0, z: -62, k: 1 }, touches = new Map(); let layer = 'land', open = false, dirty = false, self = null, tanks = [], sharp = {}, wait = 0, W = 1, H = 1, D = 1, pinch = 0, marks = true;
+  const fit = () => Math.min(W / S, H / S), clampView = () => { const f = fit(); view.k = Math.min(16, Math.max(f * .92, view.k)); const hw = Math.max(0, S / 2 - W / 2 / view.k + 40), hh = Math.max(0, S / 2 - H / 2 / view.k + 40); view.x = Math.min(hw, Math.max(-hw, view.x)); view.z = Math.min(-62 + hh, Math.max(-62 - hh, view.z)); dirty = true; wait = .28; };
+  const size = () => { D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; el.width = W * D; el.height = H * D; clampView(); };
+  const zoom = (f, px = W / 2, py = H / 2) => { const wx = view.x + (px - W / 2) / view.k, wz = view.z + (py - H / 2) / view.k; view.k = Math.min(16, Math.max(fit() * .92, view.k * f)); view.x = wx - (px - W / 2) / view.k; view.z = wz - (py - H / 2) / view.k; clampView(); };
+  const show = l => { layer = l; for (const b of box.querySelectorAll('[data-layer]')) b.setAttribute('aria-pressed', b.dataset.layer === l); dirty = true; wait = .1; };
+  for (const b of box.querySelectorAll('[data-layer]')) b.onclick = () => show(b.dataset.layer); $('.in').onclick = () => zoom(1.5); $('.out').onclick = () => zoom(1 / 1.5); $('.marks').onclick = e => { marks = !marks; e.currentTarget.setAttribute('aria-pressed', marks); dirty = true; }; $('.shut').onclick = () => hooks.close(); $('.me').onclick = () => { view.x = self.x; view.z = self.z; view.k = Math.max(view.k, 5); show(self.layer === 'land' ? 'land' : 'caves'); clampView(); };
+  el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), e.clientX, e.clientY); }, { passive: false });
+  el.addEventListener('pointerdown', e => { el.setPointerCapture?.(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; box.classList.add('grab'); });
+  el.addEventListener('pointermove', e => { const o = touches.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY]; touches.set(e.pointerId, n); if (touches.size === 1) { view.x -= (n[0] - o[0]) / view.k; view.z -= (n[1] - o[1]) / view.k; clampView(); return; }
+    const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); view.x -= (n[0] - o[0]) / view.k / 2; view.z -= (n[1] - o[1]) / view.k / 2; if (pinch) zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; });
+  for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, e => { touches.delete(e.pointerId); pinch = 0; if (!touches.size) box.classList.remove('grab'); }); addEventListener('resize', () => open && size());
+  const draw = () => { const k = view.k, at = (x, z) => [W / 2 + (x - view.x) * k, H / 2 + (z - view.z) * k], u = Math.min(1.5, .75 + k * .09); g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = layer === 'land' ? '#7a563c' : '#000'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.save(); if (layer === 'land') { g.beginPath(); g.arc(...at(0, -62), 238 * k, 0, 7); g.lineWidth = 5; g.strokeStyle = '#fffdf4'; g.stroke(); g.clip(); } g.drawImage(maps[layer], ...at(X0, Z0), S * k, S * k);
+    const q = sharp[layer]; if (q) g.drawImage(q.c, ...at(q.x - q.S / 2, q.z - q.S / 2), q.S * k, q.S * k); g.restore();
+    let left = 0; const mine = t => !t.dead && (t.g.position.y < -11) === (layer === 'caves'); for (const t of tanks) if (mine(t)) left++; $('.left').textContent = left ? `${left} cage${left === 1 ? '' : 's'} left here` : 'All blobs here are free!'; if (!marks) return;
+    for (const r of level.under.ramps) { const e = layer === 'caves' ? r.S : 0; door(g, ...at(r.x + r.dx * e, r.z + r.dz * e), 1.2 * u); }
+    if (layer === 'caves' && k > fit() * 1.05) { g.font = `${Math.min(30, 13 + k * 1.6)}px 'Gochi Hand', cursive`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#1c1410'; g.fillStyle = '#fff4da'; for (const o of level.under.rooms) if (o.name && (o.check || k > 4)) { const [x, y] = at(o.x, o.z); g.strokeText(o.name, x, y - 12 * u); g.fillText(o.name, x, y - 12 * u); } }
+    for (const t of tanks) if (mine(t)) cage(g, ...at(t.g.position.x, t.g.position.z), 1.15 * u);
+    if ((self.layer === 'land') === (layer === 'land')) { const [x, y] = at(self.x, self.z), w = 46 * u; g.save(); g.translate(x, y); g.fillStyle = '#9cf02f55'; g.beginPath(); g.arc(0, 0, 25 * u, 0, 7); g.fill(); g.strokeStyle = '#fffdf4'; g.lineWidth = 3; g.stroke(); g.rotate(Math.PI - self.yaw); g.fillStyle = '#58b80f'; g.beginPath(); g.moveTo(0, -36 * u); g.lineTo(9 * u, -24 * u); g.lineTo(-9 * u, -24 * u); g.closePath(); g.stroke(); g.fill(); if (self.pic) { g.rotate(self.pic.yaw - Math.PI); g.drawImage(self.pic.c, -w / 2, -w / 2, w, w); } g.restore(); } };
+  return { get open() { return open; }, zoom,
+    show(me, cages) { self = me; tanks = cages; open = true; sharp = {}; box.classList.add('on'); size(); view.x = me.x; view.z = me.z; view.k = Math.max(fit() * 1.9, 2.2); show(me.layer === 'land' ? 'land' : 'caves'); clampView(); },
+    hide() { open = false; box.classList.remove('on', 'grab'); touches.clear(); sharp = {}; },
+    // once the view rests, the part in sight is photographed again, close up, so zooming in stays sharp
+    tick(dt) { if (!open) return; if (wait > 0 && (wait -= dt) <= 0 && !touches.size && view.k * D > 4.4) { const side = Math.max(W, H) / view.k * 1.05; sharp[layer] = { x: view.x, z: view.z, S: side, c: hooks.photo(layer, view.x, view.z, side) }; dirty = true; } if (dirty) { dirty = false; draw(); } } };
+}
