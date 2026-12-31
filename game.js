@@ -260,7 +260,7 @@ function sink() {
   const k = L.t < DOWN ? Math.sin(L.t / DOWN * Math.PI / 2) : Math.cos(Math.min(1, (L.t - DOWN) / UP) * Math.PI / 2), u = ((L.x - m.x) * m.c - (L.z - m.z) * m.n) / m.w, v = ((L.x - m.x) * m.n + (L.z - m.z) * m.c) / m.w;
   L.s = L.d * k; hero.dip = (L.d + .17) * k * Math.max(0, 1 - u * u) * Math.max(0, 1 - v * v);
   me.position.set(L.x, y, L.z); me.velocity.setZero(); hero.top = y; hero.jumpBuf = 0; hero.ground = true; hero.from = m.top;
-  if (L.t >= DOWN + UP) { hero.load = null; hero.dip = 0; me.velocity.set(L.vx, 20.5, L.vz); hero.air = 1; hero.ground = false; hero.sqV += 9; m.jig = 1; sfx.boing(); }
+  if (L.t >= DOWN + UP) { hero.load = null; hero.dip = 0; me.velocity.set(L.vx, 25, L.vz); hero.air = 1; hero.ground = false; hero.sqV += 9; m.jig = 1; sfx.boing(); }
 }
 function tick() {
   const playing = state === 'play' && !hp.out, f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y, r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;

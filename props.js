@@ -146,9 +146,9 @@ export const JUMP = { w: 1.5, h: .7 };
 const J = {};
 export function makeJumpPad() {
   const g = new THREE.Group(), { w, h } = JUMP;
-  J.tex ??= canvasTex(1024, 1024, (g, W, H) => { const wood = (y, h, c, px) => { g.fillStyle = c; g.fillRect(0, y, W, h); skin(g, 'wood', 0, y, W, h, { px, dy: -y * .6, turn: true }); g.fillStyle = 'rgba(255,230,188,.42)'; g.fillRect(0, y, W, 9); g.fillStyle = 'rgba(42,24,12,.6)'; g.fillRect(0, y + h - 12, W, 12); };
-    // light planks on top with dark gaps between them, like the drawing; dark frame wood; corner blocks; iron
-    g.fillStyle = '#4b3423'; g.fillRect(0, 0, W, 256); for (const [x, l, c] of [[40, 270, '#c08a58'], [350, 330, '#cc9a66'], [720, 264, '#b98250']]) { g.save(); g.beginPath(); g.roundRect(x, 52, l, 152, 14); g.clip(); g.fillStyle = c; g.fillRect(x, 52, l, 152); skin(g, 'wood', x, 52, l, 152, { px: 560, dx: -x, turn: true }); g.fillStyle = 'rgba(255,232,190,.5)'; g.fillRect(x, 52, l, 10); g.fillStyle = 'rgba(48,28,15,.45)'; g.fillRect(x, 192, l, 12); g.restore(); }
+  J.tex ??= canvasTex(1024, 1024, (g, W, H) => { const wood = (y, h, c, px) => { g.fillStyle = c; g.fillRect(0, y, W, h); skin(g, 'wood', 0, y, W, h, { px, dy: -y * .6, turn: true }); g.fillStyle = 'rgba(255,230,188,.42)'; g.fillRect(0, y, W, 9); };
+    // light planks end to end (the black lines in his drawings are only outlines, so none of them here); dark frame wood; corner blocks; iron
+    for (const [x, l, c] of [[0, 330, '#c08a58'], [330, 370, '#cf9f6b'], [700, 324, '#b98250']]) { g.save(); g.beginPath(); g.rect(x, 0, l, 256); g.clip(); g.fillStyle = c; g.fillRect(x, 0, l, 256); skin(g, 'wood', x, 0, l, 256, { px: 620, dx: -x, turn: true }); g.fillStyle = 'rgba(255,232,190,.4)'; g.fillRect(x, 0, 5, 256); g.restore(); }
     wood(256, 256, '#6e4c33', 520); wood(512, 256, '#7d5a3d', 620); g.fillStyle = '#b9b4ac'; g.fillRect(0, 768, W, 256); skin(g, 'iron', 0, 768, W, 256, { px: 500 }); });
   J.mat ??= shine(toon({ map: J.tex }), .12, .9);
   J.frame ??= (() => { const Ps = [], Ns = [], Us = [], put = (geo, m, uv) => { const q = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(m), p = q.attributes.position, n = q.attributes.normal, u = q.attributes.uv; for (let i = 0; i < p.count; i++) { Ps.push(p.getX(i), p.getY(i), p.getZ(i)); Ns.push(n.getX(i), n.getY(i), n.getZ(i)); Us.push(...uv(u.getX(i), u.getY(i), Math.floor(i / 6))); } }, M4 = (x, y, z, ry = 0, rx = 0) => new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationX(rx));
@@ -161,7 +161,7 @@ export function makeJumpPad() {
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(Ps, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(Ns, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(Us, 2)); return q; })();
   J.cloth ??= toon({ side: THREE.DoubleSide, map: canvasTex(768, 768, (g, W) => { g.fillStyle = '#e3bf80'; g.fillRect(0, 0, W, W); let q = 77; const r = (a, b) => a + (b - a) * ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,205,.34)' : 'rgba(196,142,82,.24)'; g.fillRect(0, i * W / 9 + r(-6, 6), W, W / 9 * r(.4, .8)); } for (let i = 0; i < W; i += 8) { g.fillStyle = 'rgba(120,78,38,.13)'; g.fillRect(i, 0, 3, W); g.fillRect(0, i, W, 3); }
     // a sewn hem
-    g.strokeStyle = 'rgba(120,76,40,.55)'; g.lineWidth = 6; g.strokeRect(62, 62, W - 124, W - 124); g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.setLineDash([26, 18]); g.strokeRect(84, 84, W - 168, W - 168); g.setLineDash([]);
+    g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.setLineDash([26, 18]); g.strokeRect(84, 84, W - 168, W - 168); g.setLineDash([]);
   }) });
   J.sheet ??= (() => { const n = 12, k = w - .22, p = new THREE.PlaneGeometry(k * 2, k * 2, n, n).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, -(1 - (a.getX(i) / k) ** 2) * (1 - (a.getZ(i) / k) ** 2)); p.computeVertexNormals(); return p; })();
   const f = new THREE.Mesh(J.frame, J.mat), c = new THREE.Mesh(J.sheet, J.cloth); f.castShadow = f.receiveShadow = c.receiveShadow = true; c.position.y = h - .06; c.scale.y = .13; g.add(f, c); g.cloth = c; return g;
