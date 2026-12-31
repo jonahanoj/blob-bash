@@ -124,7 +124,45 @@ export function makeCrate(co, s, big = s > 3.5) {
 }
 // swap a crate to its splintered look, or back again
 export const crackCrate = (m, co, big, hurt) => { m.material = hurt ? crateMat['x' + co + big] ??= shine(toon({ map: crateTex(co, big, true) }), .1, .9) : crateMat[co + '' + big]; };
-// the bits it bursts into: planks, and painted corners. Gives [mesh, half size] pairs
+// the bits it bursts into: snapped planks with splintered ends, and painted corners. Gives [mesh, half size] pairs
 const chipGeo = {}, chipMat = {};
-export function crateChips(co, s) { const out = [], add = (w, h, d, mat) => { const k = [w, h, d].map(v => v.toFixed(2)).join(); out.push([new THREE.Mesh(chipGeo[k] ??= new THREE.BoxGeometry(w, h, d), mat), [w / 2, h / 2, d / 2]]); }, wood = i => chipMat['w' + i] ??= toon({ color: ['#8f7051', '#7f6245', '#9b7b59'][i] }), paint = chipMat[co] ??= toon({ color: CO[co].ink }), n = s > 3.5 ? 15 : s > 1.8 ? 11 : 7;
-  for (let i = 0; i < n; i++) add(s * (i % 3 ? .16 : .12), s * (i % 2 ? .62 : .4), Math.max(.05, s * .045), wood(i % 3)); for (let i = 0; i < 4; i++) add(s * .15, s * .15, s * .15, paint); return out; }
+const chipWood = i => chipMat['w' + i] ??= shine(toon({ map: canvasTex(256, 768, (g, W, H) => { let q = 311 + i * 97; const r = (a = 0, b = 1) => a + (b - a) * ((q = (q * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = ['#a07b58', '#93704f', '#ab8660'][i]; g.fillRect(0, 0, W, H); skin(g, 'wood', 0, 0, W, H, { px: 620, dx: -i * 210, dy: -i * 130 }); skin(g, 'wood', 0, 0, W, H, { px: 620, dx: -i * 210, dy: -i * 130, a: .5 });
+  for (let k = 0; k < 15; k++) { const x = r(0, W), y = r(-60, H), l = r(90, 340); g.strokeStyle = k % 4 ? 'rgba(66,38,20,.34)' : 'rgba(255,226,180,.34)'; g.lineWidth = r(2, 6); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + r(-12, 12), y + l / 2, x + r(-5, 5), y + l); g.stroke(); }
+  { const x = r(.3, .7) * W, y = r(.35, .65) * H; for (const [k, c] of [[3, 'rgba(66,38,20,.4)'], [2, 'rgba(120,82,50,.8)'], [1, 'rgba(58,34,20,.85)']]) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, 9 * k, 16 * k, 0, 0, 7); g.fill(); } }
+  for (const y of [.13, .87]) for (const x of [.27, .73]) { g.fillStyle = 'rgba(40,24,14,.5)'; g.beginPath(); g.arc(x * W + 2, y * H + 3, 13, 0, 7); g.fill(); g.fillStyle = '#4a423c'; g.beginPath(); g.arc(x * W, y * H, 10, 0, 7); g.fill(); g.fillStyle = '#9a8f86'; g.beginPath(); g.arc(x * W - 3, y * H - 3, 4, 0, 7); g.fill(); }
+  // pale fresh wood where it snapped, then the worn edges
+  for (const [y0, e] of [[0, 1], [H, -1]]) { g.fillStyle = 'rgba(238,203,152,.75)'; g.beginPath(); g.moveTo(0, y0); for (let k = 0; k <= 14; k++) g.lineTo(k / 14 * W, y0 + e * (k % 2 ? r(12, 26) : r(40, 78))); g.lineTo(W, y0); g.fill(); }
+  g.fillStyle = 'rgba(255,232,190,.4)'; g.fillRect(0, 0, 9, H); g.fillStyle = 'rgba(48,28,15,.5)'; g.fillRect(W - 13, 0, 13, H); }) }), .1, .9);
+const chipPaint = co => chipMat[co] ??= shine(toon({ map: canvasTex(256, 256, (g, W, H) => { let q = 57 + co * 31; const r = (a = 0, b = 1) => a + (b - a) * ((q = (q * 16807) % 2147483647) / 2147483647); g.fillStyle = CO[co].ink; g.fillRect(0, 0, W, H); for (let k = 0; k < 26; k++) { g.fillStyle = k % 3 ? CO[co].lite + '77' : 'rgba(30,22,26,.25)'; g.fillRect(r(-20, W), r(0, H), r(16, 70), r(4, 9)); } skin(g, 'iron', 0, 0, W, H, { px: 420, a: .8 });
+  // paint knocked off the edges shows the wood
+  g.fillStyle = '#a8835f'; for (let k = 0; k < 13; k++) { const e = k % 4, t = r(0, W), l = r(16, 52), d = r(6, 17); g.beginPath(); for (const [a, b] of [[-l, 0], [-l * .4, d * .8], [l * .2, d], [l * .7, d * .5], [l, 0]]) { const u = t + a; g.lineTo(...[[u, b], [W - b, u], [u, H - b], [b, u]][e]); } g.fill(); }
+  g.strokeStyle = CO[co].lite; g.lineWidth = 7; g.strokeRect(3, 3, W - 6, H - 6); }) }), .1, .9);
+export function crateChips(co, s) { const out = [], add = (w, h, d, mat, snap = -1) => { const k = [w, h, d].map(v => v.toFixed(2)).join() + snap; chipGeo[k] ??= (() => { if (snap < 0) return new THREE.BoxGeometry(w, h, d); const g = new THREE.BoxGeometry(w, h, d, 5, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const c = Math.round((p.getX(i) / w + .5) * 5), up = p.getY(i) > 0; p.setY(i, p.getY(i) - (up ? 1 : -1) * w * [[.05, .5, .12, .62, .2, .4], [.45, .1, .55, .05, .5, .15], [.1, .3, .75, .35, .6, .02]][(snap + (up ? 0 : 1)) % 3][c]); } g.computeVertexNormals(); return g; })(); out.push([new THREE.Mesh(chipGeo[k], mat), [w / 2, h / 2, d / 2]]); }, n = s > 3.5 ? 15 : s > 1.8 ? 11 : 7;
+  for (let i = 0; i < n; i++) add(s * (i % 3 ? .16 : .12), s * (i % 2 ? .62 : .4), Math.max(.05, s * .045), chipWood(i % 3), i % 3); for (let i = 0; i < 4; i++) add(s * .15, s * .15, s * .15, chipPaint(co)); return out; }
+
+/* ---------- jump pad: a cloth pulled tight in a wooden frame, chunky dark corners, a big screw through each ---------- */
+export const JUMP = { w: 1.5, h: .46 };
+const J = {};
+export function makeJumpPad() {
+  const g = new THREE.Group(), { w, h } = JUMP;
+  J.tex ??= canvasTex(1024, 1024, (g, W, H) => { const wood = (y, h, c, px) => { g.fillStyle = c; g.fillRect(0, y, W, h); skin(g, 'wood', 0, y, W, h, { px, dy: -y * .6, turn: true }); g.fillStyle = 'rgba(255,230,188,.42)'; g.fillRect(0, y, W, 9); g.fillStyle = 'rgba(42,24,12,.6)'; g.fillRect(0, y + h - 12, W, 12); };
+    // light planks on top with dark gaps between them, like the drawing; dark frame wood; corner blocks; iron
+    g.fillStyle = '#4b3423'; g.fillRect(0, 0, W, 256); for (const [x, l, c] of [[40, 270, '#c08a58'], [350, 330, '#cc9a66'], [720, 264, '#b98250']]) { g.save(); g.beginPath(); g.roundRect(x, 52, l, 152, 14); g.clip(); g.fillStyle = c; g.fillRect(x, 52, l, 152); skin(g, 'wood', x, 52, l, 152, { px: 560, dx: -x, turn: true }); g.fillStyle = 'rgba(255,232,190,.5)'; g.fillRect(x, 52, l, 10); g.fillStyle = 'rgba(48,28,15,.45)'; g.fillRect(x, 192, l, 12); g.restore(); }
+    wood(256, 256, '#6e4c33', 520); wood(512, 256, '#7d5a3d', 620); g.fillStyle = '#b9b4ac'; g.fillRect(0, 768, W, 256); skin(g, 'iron', 0, 768, W, 256, { px: 500 }); });
+  J.mat ??= shine(toon({ map: J.tex }), .12, .9);
+  J.frame ??= (() => { const Ps = [], Ns = [], Us = [], put = (geo, m, uv) => { const q = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(m), p = q.attributes.position, n = q.attributes.normal, u = q.attributes.uv; for (let i = 0; i < p.count; i++) { Ps.push(p.getX(i), p.getY(i), p.getZ(i)); Ns.push(n.getX(i), n.getY(i), n.getZ(i)); Us.push(...uv(u.getX(i), u.getY(i), Math.floor(i / 6))); } }, M4 = (x, y, z, ry = 0, rx = 0) => new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationX(rx));
+    const row = k => (u, v) => [.01 + u * .98, 1 - (k + 1 - v * .96 - .02) / 4];
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2;
+      put(new THREE.BoxGeometry(w * 2 - .5, .3, .34), M4(0, h - .17, w - .17, a), (u, v, f) => row(f === 2 || f === 4 || f === 5 ? 0 : 1)(u, v));
+      // the corner: an eight sided block, standing on the ground as a foot
+      put(new THREE.CylinderGeometry(.40, .47, h + .62, 8, 1).rotateY(Math.PI / 8), new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(w - .16, (h + .1 - .52) / 2, w - .16)).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), (u, v) => row(2)(u, v));
+      put(new THREE.CylinderGeometry(.17, .2, .09, 10), M4(w - .16, h + .14, w - .16, a), row(3)); put(new THREE.BoxGeometry(.27, .03, .055), new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(w - .16, h + .19, w - .16)).multiply(new THREE.Matrix4().makeRotationY(.5 + k)), () => [.02, 1 - .30]); }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(Ps, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(Ns, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(Us, 2)); return q; })();
+  J.cloth ??= toon({ side: THREE.DoubleSide, map: canvasTex(768, 768, (g, W) => { g.fillStyle = '#e3bf80'; g.fillRect(0, 0, W, W); let q = 77; const r = (a, b) => a + (b - a) * ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,205,.34)' : 'rgba(196,142,82,.24)'; g.fillRect(0, i * W / 9 + r(-6, 6), W, W / 9 * r(.4, .8)); } for (let i = 0; i < W; i += 8) { g.fillStyle = 'rgba(120,78,38,.13)'; g.fillRect(i, 0, 3, W); g.fillRect(0, i, W, 3); }
+    // a sewn hem, and an arrow in blob green so it is clear what it does
+    g.strokeStyle = 'rgba(120,76,40,.55)'; g.lineWidth = 6; g.strokeRect(62, 62, W - 124, W - 124); g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.setLineDash([26, 18]); g.strokeRect(84, 84, W - 168, W - 168); g.setLineDash([]);
+    g.translate(W / 2, W / 2); g.lineJoin = g.lineCap = 'round'; for (const [c, l] of [['rgba(110,70,34,.5)', 74], ['#79b52f', 50]]) { g.strokeStyle = c; g.lineWidth = l; for (const y of [-70, 62]) { g.beginPath(); g.moveTo(-120, y + 74); g.lineTo(0, y - 46); g.lineTo(120, y + 74); g.stroke(); } } }) });
+  J.sheet ??= (() => { const n = 12, k = w - .22, p = new THREE.PlaneGeometry(k * 2, k * 2, n, n).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, -(1 - (a.getX(i) / k) ** 2) * (1 - (a.getZ(i) / k) ** 2)); p.computeVertexNormals(); return p; })();
+  const f = new THREE.Mesh(J.frame, J.mat), c = new THREE.Mesh(J.sheet, J.cloth); f.castShadow = f.receiveShadow = c.receiveShadow = true; c.position.y = h - .06; c.scale.y = .13; g.add(f, c); g.cloth = c; return g;
+}
