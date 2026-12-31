@@ -142,7 +142,7 @@ export function crateChips(co, s) { const out = [], add = (w, h, d, mat, snap = 
   for (let i = 0; i < n; i++) add(s * (i % 3 ? .16 : .12), s * (i % 2 ? .62 : .4), Math.max(.05, s * .045), chipWood(i % 3), i % 3); for (let i = 0; i < 4; i++) add(s * .15, s * .15, s * .15, chipPaint(co)); return out; }
 
 /* ---------- jump pad: a cloth pulled tight in a wooden frame, chunky dark corners, a big screw through each ---------- */
-export const JUMP = { w: 1.5, h: .46 };
+export const JUMP = { w: 1.5, h: .7 };
 const J = {};
 export function makeJumpPad() {
   const g = new THREE.Group(), { w, h } = JUMP;
@@ -160,9 +160,9 @@ export function makeJumpPad() {
       put(new THREE.CylinderGeometry(.17, .2, .09, 10), M4(w - .16, h + .14, w - .16, a), row(3)); put(new THREE.BoxGeometry(.27, .03, .055), new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(w - .16, h + .19, w - .16)).multiply(new THREE.Matrix4().makeRotationY(.5 + k)), () => [.02, 1 - .30]); }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(Ps, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(Ns, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(Us, 2)); return q; })();
   J.cloth ??= toon({ side: THREE.DoubleSide, map: canvasTex(768, 768, (g, W) => { g.fillStyle = '#e3bf80'; g.fillRect(0, 0, W, W); let q = 77; const r = (a, b) => a + (b - a) * ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,205,.34)' : 'rgba(196,142,82,.24)'; g.fillRect(0, i * W / 9 + r(-6, 6), W, W / 9 * r(.4, .8)); } for (let i = 0; i < W; i += 8) { g.fillStyle = 'rgba(120,78,38,.13)'; g.fillRect(i, 0, 3, W); g.fillRect(0, i, W, 3); }
-    // a sewn hem, and an arrow in blob green so it is clear what it does
+    // a sewn hem
     g.strokeStyle = 'rgba(120,76,40,.55)'; g.lineWidth = 6; g.strokeRect(62, 62, W - 124, W - 124); g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.setLineDash([26, 18]); g.strokeRect(84, 84, W - 168, W - 168); g.setLineDash([]);
-    g.translate(W / 2, W / 2); g.lineJoin = g.lineCap = 'round'; for (const [c, l] of [['rgba(110,70,34,.5)', 74], ['#79b52f', 50]]) { g.strokeStyle = c; g.lineWidth = l; for (const y of [-70, 62]) { g.beginPath(); g.moveTo(-120, y + 74); g.lineTo(0, y - 46); g.lineTo(120, y + 74); g.stroke(); } } }) });
+  }) });
   J.sheet ??= (() => { const n = 12, k = w - .22, p = new THREE.PlaneGeometry(k * 2, k * 2, n, n).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, -(1 - (a.getX(i) / k) ** 2) * (1 - (a.getZ(i) / k) ** 2)); p.computeVertexNormals(); return p; })();
   const f = new THREE.Mesh(J.frame, J.mat), c = new THREE.Mesh(J.sheet, J.cloth); f.castShadow = f.receiveShadow = c.receiveShadow = true; c.position.y = h - .06; c.scale.y = .13; g.add(f, c); g.cloth = c; return g;
 }
