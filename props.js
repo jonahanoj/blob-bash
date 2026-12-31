@@ -141,8 +141,8 @@ const chipPaint = co => chipMat[co] ??= shine(toon({ map: canvasTex(256, 256, (g
 export function crateChips(co, s) { const out = [], add = (w, h, d, mat, snap = -1) => { const k = [w, h, d].map(v => v.toFixed(2)).join() + snap; chipGeo[k] ??= (() => { if (snap < 0) return new THREE.BoxGeometry(w, h, d); const g = new THREE.BoxGeometry(w, h, d, 5, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const c = Math.round((p.getX(i) / w + .5) * 5), up = p.getY(i) > 0; p.setY(i, p.getY(i) - (up ? 1 : -1) * w * [[.05, .5, .12, .62, .2, .4], [.45, .1, .55, .05, .5, .15], [.1, .3, .75, .35, .6, .02]][(snap + (up ? 0 : 1)) % 3][c]); } g.computeVertexNormals(); return g; })(); out.push([new THREE.Mesh(chipGeo[k], mat), [w / 2, h / 2, d / 2]]); }, n = s > 3.5 ? 15 : s > 1.8 ? 11 : 7;
   for (let i = 0; i < n; i++) add(s * (i % 3 ? .16 : .12), s * (i % 2 ? .62 : .4), Math.max(.05, s * .045), chipWood(i % 3), i % 3); for (let i = 0; i < 4; i++) add(s * .15, s * .15, s * .15, chipPaint(co)); return out; }
 
-/* ---------- jump pad: a cloth pulled tight in a wooden frame, chunky dark corners, a big screw through each ---------- */
-export const JUMP = { w: 1.5, h: .7 };
+/* ---------- jump pad: a cloth pulled tight over a solid wooden box that stands flat on the ground, chunky dark corners, a big screw through each ---------- */
+export const JUMP = { w: 1.5, h: .8 };
 const J = {};
 export function makeJumpPad() {
   const g = new THREE.Group(), { w, h } = JUMP;
@@ -155,8 +155,10 @@ export function makeJumpPad() {
     const row = k => (u, v) => [.01 + u * .98, 1 - (k + 1 - v * .96 - .02) / 4];
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2;
       put(new THREE.BoxGeometry(w * 2 - .5, .3, .34), M4(0, h - .17, w - .17, a), (u, v, f) => row(f === 2 || f === 4 || f === 5 ? 0 : 1)(u, v));
+      // boards all the way down into the ground, so nothing can be seen under the cloth
+      for (const [y, t, s] of [[h - .5, 1, .05], [h - .86, 2, .02], [h - 1.22, 1, .05]]) put(new THREE.BoxGeometry(w * 2 - .4, .35, .2), M4(0, y, w - .1 - s, a), (u, v) => row(t)(u * (.8 + .2 * t / 2) + s, v));
       // the corner: an eight sided block, standing on the ground as a foot
-      put(new THREE.CylinderGeometry(.40, .47, h + .62, 8, 1).rotateY(Math.PI / 8), new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(w - .16, (h + .1 - .52) / 2, w - .16)).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), (u, v) => row(2)(u, v));
+      put(new THREE.CylinderGeometry(.40, .47, h + .72, 8, 1).rotateY(Math.PI / 8), new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(w - .16, (h + .1 - .62) / 2, w - .16)).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), (u, v) => row(2)(u, v));
       put(new THREE.CylinderGeometry(.17, .2, .09, 10), M4(w - .16, h + .14, w - .16, a), row(3)); put(new THREE.BoxGeometry(.27, .03, .055), new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(w - .16, h + .19, w - .16)).multiply(new THREE.Matrix4().makeRotationY(.5 + k)), () => [.02, 1 - .30]); }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(Ps, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(Ns, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(Us, 2)); return q; })();
   J.cloth ??= toon({ side: THREE.DoubleSide, map: canvasTex(768, 768, (g, W) => { g.fillStyle = '#e3bf80'; g.fillRect(0, 0, W, W); let q = 77; const r = (a, b) => a + (b - a) * ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,205,.34)' : 'rgba(196,142,82,.24)'; g.fillRect(0, i * W / 9 + r(-6, 6), W, W / 9 * r(.4, .8)); } for (let i = 0; i < W; i += 8) { g.fillStyle = 'rgba(120,78,38,.13)'; g.fillRect(i, 0, 3, W); g.fillRect(0, i, W, 3); }
@@ -164,5 +166,5 @@ export function makeJumpPad() {
     g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.setLineDash([26, 18]); g.strokeRect(84, 84, W - 168, W - 168); g.setLineDash([]);
   }) });
   J.sheet ??= (() => { const n = 12, k = w - .22, p = new THREE.PlaneGeometry(k * 2, k * 2, n, n).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, -(1 - (a.getX(i) / k) ** 2) * (1 - (a.getZ(i) / k) ** 2)); p.computeVertexNormals(); return p; })();
-  const f = new THREE.Mesh(J.frame, J.mat), c = new THREE.Mesh(J.sheet, J.cloth); f.castShadow = f.receiveShadow = c.receiveShadow = true; c.position.y = h - .06; c.scale.y = .13; g.add(f, c); g.cloth = c; return g;
+  const f = new THREE.Mesh(J.frame, J.mat), c = new THREE.Mesh(J.sheet, J.cloth); f.castShadow = f.receiveShadow = c.receiveShadow = true; c.position.y = h - .06; c.scale.y = .13; const pit = new THREE.Mesh(J.pit ??= new THREE.PlaneGeometry(w * 2 - .3, w * 2 - .3).rotateX(-Math.PI / 2), J.dark ??= new THREE.MeshBasicMaterial({ color: '#2b1c12' })); pit.position.y = .03; g.add(f, c, pit); g.cloth = c; return g;
 }

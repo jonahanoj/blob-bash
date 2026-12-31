@@ -115,6 +115,7 @@ export function makeHelmet() {           // origin = bottom centre. Peaked roof,
   const fr = Math.atan2(.51, .715), bk = Math.atan2(.37, .55);
   slab(m, .46, .86, .06, 0, .6, .305, fr - Math.PI / 2); slab(m, .2, .62, .06, -.27, .665, -.355, -Math.PI / 2 - bk + Math.PI); slab(m, .11, .62, .06, .27, .665, -.355, Math.PI / 2 - bk);
   slab(m, 1.41, .128, .1, 0, .055, -.62); slab(m, 1.27, .19, .1, 0, .835, -.07, -Math.PI / 2, 0, 0, CARD); slab(m, 1.3, .11, .07, 0, .43, -.63);
+  const DROP = .3;
   for (const s of [1, -1]) {             // shoulder pads: two thin plates that meet in a fold, the point facing forward. Light rim, darker middle
     const to = (px, py, x) => V(s * (hw + x), .64 - (py - 150) * .00138, .37 - (px - 110) * .00138), A = [110, 330, .13], K = [370, 150, .14], T = [690, 200, .105], R = [675, 610, .19], N = [490, 520, .28], L = [305, 610, .20], thick = .045, back = q => V(q.x - s * thick, q.y, q.z), f = [];
     for (const [P, mid, sign] of [[[A, K, N, L], [[190, 350], [320, 270], [400, 465], [315, 510]], 1], [[K, T, R, N], [[495, 245], [605, 260], [620, 495], [575, 465]], -1]]) {
@@ -123,7 +124,7 @@ export function makeHelmet() {           // origin = bottom centre. Peaked roof,
       const c = o.reduce((v, q) => v.add(q), V(0, 0, 0)).divideScalar(4); o.forEach((q, i) => { const k = o[(i + 1) % 4], a2 = P[i], b2 = P[(i + 1) % 4]; if ((a2 === K && b2 === N) || (a2 === N && b2 === K)) return; const l = q.distanceTo(k) / .2; f.push({ p: [q, k, back(k), back(q)], uv: [[0, 0], [l, 0], [l, 1], [0, 1]], out: V(0, (q.y + k.y) / 2 - c.y, (q.z + k.z) / 2 - c.z), mat: cutEdge(TAPE) }); });
     }
     // hung from its top edge so it can flap: turning the hinge lifts the pad outwards
-    const pad = panels(f), hinge = new THREE.Group(); hinge.position.set(s * (hw + .02), .55, -.2); pad.position.set(-s * (hw + .02), -.55, .2); slab(pad, .13, .045, .3, s * (hw + .045), .56, -.06); hinge.add(pad); m.add(hinge); (m.pads ??= []).push({ hinge, s, a: 0, w: 0 });
+    const pad = panels(f), hinge = new THREE.Group(); hinge.position.set(s * (hw + .02), .55 - DROP, -.2); pad.position.set(-s * (hw + .02), -.55, .2); /* lower down on the sides, or they look like ears */ slab(pad, .13, .045, .3, s * (hw + .045), .56, -.06); hinge.add(pad); m.add(hinge); (m.pads ??= []).push({ hinge, s, a: 0, w: 0 });
   }
   return m;
 }
@@ -170,10 +171,10 @@ const dBlob0 = (x, y, z) => smin(smin(dBody(x, y, z), dLeg(x, y, z), .06), dArm(
 const CK = [.3, .56, -.6, .4], dBlob = CAKED ? (x, y, z) => smin(dBlob0(x, y, z), hyp(Math.abs(x) - CK[0], y - CK[1], z - CK[2]) - CK[3], .07) : dBlob0;
 
 export const gooT = { value: 0 }, inBlob = (x, y, z) => dBlob(x, y, z);
-const gooMat = new THREE.ShaderMaterial({ uniforms: { t: gooT, fizz: { value: 1 } }, // fizz: painted bubbles, for the small ones who have no real ones
+const gooMat = new THREE.ShaderMaterial({ uniforms: { t: gooT, fizz: { value: 1 }, dye: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() } }, // fizz: painted bubbles, for the small ones who have no real ones
  
   vertexShader: `attribute vec3 rest; varying vec3 vR,vN,vV,vO; void main(){ vR=rest; vN=normalize(normalMatrix*normal); vec4 m=modelViewMatrix*vec4(position,1.); vV=-m.xyz; vO=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz-position; gl_Position=projectionMatrix*m; }`,
-  fragmentShader: `uniform float t,fizz; varying vec3 vR,vN,vV,vO;
+  fragmentShader: `uniform float t,fizz,dye; uniform vec3 lo,hi; varying vec3 vR,vN,vV,vO;
   float h1(vec3 p){ p=fract(p*.3183+vec3(.11,.17,.13)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }
   // little air bubbles that hang inside the goo and slowly float up. x: how much bubble, y: its bright rim and glint
@@ -191,8 +192,11 @@ const gooMat = new THREE.ShaderMaterial({ uniforms: { t: gooT, fizz: { value: 1 
     // light that comes out through the thin edges, then the wet shine
     float rim=pow(1.-nv,2.2); c=mix(c,vec3(.86,1.,.42),smoothstep(.30,.62,rim)*.55*(.45+.55*smoothstep(-.4,.6,dot(N,L))));
     float s=dot(N,normalize(V+L)), s2=dot(N,normalize(V+normalize(vec3(.7,.25,.5)))); c=mix(c,vec3(1.,1.,.96),smoothstep(.972,.982,s+wob*.012)*.88+smoothstep(.915,.965,s)*.16+smoothstep(.988,.993,s2)*.4);
+    if(dye>0.) c=mix(lo,hi,smoothstep(.42,1.,dot(c,vec3(.3,.6,.1))));
     ${gooOut}
   }` });
+// the same goo in another colour, from its shade to its light
+export function dyedGoo(lo, hi) { const m = gooMat.clone(); m.uniforms.t = gooT; m.uniforms.dye.value = 1; m.uniforms.lo.value.setRGB(...lo); m.uniforms.hi.value.setRGB(...hi); return m; }
 
 // turn a distance function into a smooth mesh (surface nets)
 export function nets(dBlob, S, O, N) {
@@ -267,6 +271,18 @@ export class Blob {
     for (const e of this.eyes) { this.point(...e.rest, 0, 0, o); e.position.set(o[0], o[1], o[2]); e.scale.set(1, Math.max(.12, 1 - this.blink), .5); e.rotation.y = Math.atan2(e.rest[0], e.rest[2]); }
   }
 }
+/* ---------- a crystal slime: his own shape, cut into shiny facets, with a crown of spikes ---------- */
+let gemBody; const gemGeo = () => gemBody ??= (() => { const S = .15, { p, ix } = nets(dBlob0, S, [-1.05, -.2, -.85], [15, 14, 12]), P = [], N = [], F = [], v = i => new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), put = (a, b, c) => { const n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.lengthSq() < 1e-9) return; n.normalize(); const f = Math.abs(Math.sin(a.x * 41.3 + b.y * 27.1 + c.z * 63.7) * 437.5) % 1; for (const q of [a, b, c]) { P.push(q.x, q.y, q.z); N.push(n.x, n.y, n.z); F.push(f); } };
+  for (let i = 0; i < ix.length; i += 3) { let [a, b, c] = [v(ix[i]), v(ix[i + 1]), v(ix[i + 2])]; const m = a.clone().add(b).add(c).divideScalar(3), n = b.clone().sub(a).cross(c.clone().sub(a)).normalize().multiplyScalar(.03); if (dBlob0(m.x + n.x, m.y + n.y, m.z + n.z) < dBlob0(m.x, m.y, m.z)) [b, c] = [c, b]; put(a, b, c); }
+  for (const [x, y, z, dx, dz, h, r] of [[0, 1.36, 0, .02, -.04, .74, .15], [.24, 1.28, .02, .42, .02, .5, .115], [-.25, 1.27, 0, -.46, -.04, .54, .12], [.1, 1.28, -.25, .16, -.5, .46, .11], [-.13, 1.3, .2, -.14, .30, .32, .085]]) { const d = new THREE.Vector3(dx, 1, dz).normalize(), u = new THREE.Vector3(0, 0, 1).cross(d).normalize(), w = d.clone().cross(u), Q = (i, m, t) => new THREE.Vector3(x, y, z).addScaledVector(d, h * t).addScaledVector(u, Math.cos(i * 1.0472) * r * m).addScaledVector(w, Math.sin(i * 1.0472) * r * m), tip = new THREE.Vector3(x, y, z).addScaledVector(d, h); for (let i = 0; i < 6; i++) { put(Q(i, .82, -.15), Q(i, 1, .58), Q(i + 1, 1, .58)); put(Q(i, .82, -.15), Q(i + 1, 1, .58), Q(i + 1, .82, -.15)); put(Q(i, 1, .58), tip, Q(i + 1, 1, .58)); } }
+  const c = new THREE.Vector3(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(F, 1)); return g; })();
+const gemMat = ([lo, mid, hi]) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: gooT, lo: { value: new THREE.Color(lo) }, mid: { value: new THREE.Color(mid) }, hi: { value: new THREE.Color(hi) } }, vertexShader: 'attribute float f; varying vec3 n,e,r; varying float k; void main(){ k=f; r=position; n=normalize(normalMatrix*normal); vec4 m=modelViewMatrix*vec4(position,1.); e=-m.xyz; gl_Position=projectionMatrix*m; }',
+  fragmentShader: `uniform float t; uniform vec3 lo,mid,hi; varying vec3 n,e,r; varying float k; void main(){ vec3 V=normalize(e), N=normalize(n); if(dot(N,V)<0.) N=-N; vec3 L=normalize(vec3(-.5,.75,.45)); float d=dot(N,L)*.5+.5, q=clamp(d*.85+(k-.5)*.42+.10*r.y,0.,1.);
+    vec3 c=mix(lo,mid,smoothstep(.18,.55,q)); c=mix(c,hi,smoothstep(.58,.95,q)); // light from inside: every facet shows a bit of what lies behind it
+    float s=sin(dot(r,vec3(7.,11.,-5.))+k*20.+dot(V,vec3(6.,3.,0.))); c=mix(c,hi,smoothstep(.55,.62,s)*.38); c*=.90+.10*smoothstep(-.9,.2,s);
+    vec3 H=normalize(L+V); float g=pow(max(dot(N,H),0.),46.), g2=pow(max(dot(N,normalize(vec3(.65,.35,.6)+V)),0.),70.), rim=pow(1.-max(dot(N,V),0.),2.6), tw=pow(max(0.,sin(t*1.3+k*60.)),24.); c=mix(c,vec3(1.),min(1.,g*1.1+g2*.8+tw*.5)); c+=hi*rim*.45; gl_FragColor=vec4(c,1.); #include <colorspace_fragment>
+  }`.replace(' #include', '\n#include') });
+const gemMats = {}; export function makeGemSlime(proto, tones) { const g = new THREE.Group(), m = new THREE.Mesh(gemGeo(), gemMats[tones[0]] ??= gemMat(tones)); g.add(m); for (const e of proto.eyes) { const c = e.clone(); c.position.z += .025; c.scale.multiplyScalar(1.05); g.add(c); } return g; }
 /* ---------- sword belt ---------- */
 const STRAP = '#75553a';
 const strapMat = () => { const t = canvasTex(1024, 256, (g, W, H) => { g.fillStyle = '#805d40'; g.fillRect(0, 0, W, H); skin(g, 'armor', 0, 0, W, H, { px: 1024, dy: -640 }); skin(g, 'plaster', 0, 0, W, H, { px: 512 }); const l = g.createLinearGradient(0, 0, 0, H); for (const [o, c] of [[0, 'rgba(255,220,180,.35)'], [.07, 'rgba(255,220,180,.08)'], [.12, 'rgba(40,22,12,.30)'], [.24, 'rgba(40,22,12,0)'], [.5, 'rgba(255,220,180,.13)'], [.76, 'rgba(40,22,12,0)'], [.9, 'rgba(40,22,12,.34)'], [1, 'rgba(30,16,8,.62)']]) l.addColorStop(o, c); g.fillStyle = l; g.fillRect(0, 0, W, H);
@@ -309,6 +325,17 @@ const glassMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false
   vertexShader: `varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `varying vec2 u; void main(){ vec2 q=min(u,1.-u); float s=u.x+u.y*.55; bool sh=(s>.36&&s<.46)||(s>.51&&s<.54); sh=sh&&q.x>.09&&q.y>.12;
     vec4 c=sh?vec4(1.,1.,1.,.75):vec4(.85,.97,1.,.10); if(min(q.x,q.y)<.03) c=vec4(1.,1.,1.,.6); gl_FragColor=c; }` });
+// in the caves they are stuck in crystals instead, and have taken on their shape
+const SPIKES = [[0, 0, .82, 2.5, 0, 0], [-.74, .12, .44, 1.45, .42, -.1], [.72, .2, .38, 1.15, -.46, -.12], [.3, -.62, .42, 1.6, -.14, -.34], [-.36, -.56, .34, 1.1, .2, -.4]]; // x, z, r, height, lean sideways, lean back
+const spikeGeo = (k, list = SPIKES) => { const p = [], uv = [], rest = [], n = []; for (const [x, z, r, h, lx, lz] of list) { const R = r * k - (k < 1 ? .035 : 0), y0 = k < 1 ? .07 : -.12, y1 = h * .68, y2 = h * (k < 1 ? .93 : 1), P = (i, m, y) => { const a = (i + .5) / 6 * Math.PI * 2, f = 1 + .07 * Math.sin(i * 2.3 + x * 9); return [x + Math.sin(a) * R * m * f - lx * y, y, z + Math.cos(a) * R * m * f + lz * y]; }, top = [x - lx * y2, y2, z + lz * y2], put = (q, u) => { const a = new THREE.Vector3(...q[1]).sub(new THREE.Vector3(...q[0])).cross(new THREE.Vector3(...q[2]).sub(new THREE.Vector3(...q[0]))).normalize(); q.forEach((v, i) => { p.push(...v); uv.push(...u[i]); n.push(a.x, a.y, a.z); rest.push(v[0], .15 + v[1] * .42, v[2]); }); };
+  for (let i = 0; i < 6; i++) { const a = P(i, .84, y0), b = P(i + 1, .84, y0), c = P(i + 1, 1, y1), d = P(i, 1, y1); put([a, b, c], [[0, 0], [1, 0], [1, 1]]); put([a, c, d], [[0, 0], [1, 1], [0, 1]]); put([d, c, top], [[0, 0], [1, 0], [.5, 1]]); } }
+  const g = new THREE.BufferGeometry(); for (const [k, v, s] of [['position', p, 3], ['normal', n, 3], ['uv', uv, 2], ['rest', rest, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); return g; };
+const iceMats = {}, iceMat = c => iceMats[c] ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec2 u; varying vec3 n,e; void main(){ u=uv; n=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); e=-m.xyz; gl_Position=projectionMatrix*m; }',
+  fragmentShader: 'uniform vec3 c; varying vec2 u; varying vec3 n,e; void main(){ float f=1.-abs(dot(normalize(n),normalize(e))), w=min(u.x,1.-u.x), l=smoothstep(.055,.03,w), s=u.x+u.y*.7, g=step(.42,s)*step(s,.54)+step(.60,s)*step(s,.64); vec3 k=mix(c,vec3(1.),.25+.5*l+.4*g); gl_FragColor=vec4(k,min(.95,.20+.34*f+.55*l+.30*g)); }' });
+let iceGeo, iceGoo;
+export function makeCrystal(tint) { const t = new THREE.Group(); iceGeo ??= spikeGeo(1); iceGoo ??= spikeGeo(.86); t.ice = tint; t.size = { w: 1.6, h: 2.3, d: 1.45 }; t.look = [.16, .09];
+  t.goo = new THREE.Mesh(iceGoo, gooMat); t.goo.castShadow = true; t.add(t.goo); t.eyes = [[-.16, 1.08], [.16, 1.13]].map(([x, y]) => { const e = new THREE.Mesh(new THREE.SphereGeometry(.1, 16, 12), new THREE.MeshBasicMaterial({ color: INK })); e.position.set(x, y, .585); e.scale.z = .35; t.add(e); return e; });
+  const gl = new THREE.Mesh(iceGeo, iceMat(tint)); gl.renderOrder = 3; t.add(gl); t.slosh = (time, amp) => { const k = 1 + Math.max(0, amp - .025) * .5 * Math.sin(time * 30); t.goo.scale.set(k, 1, k); }; return t; }
 export const TANK = { w: 1.7, h: 1.45, d: 1.3 };
 export function makeTank() {             // origin = bottom centre
   const { w, h, d } = TANK, t = new THREE.Group();

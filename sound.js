@@ -27,7 +27,9 @@ export const sfx = {
   rustle(v) { if (rustle) rustle.gain.setTargetAtTime(Math.min(.09, v) * .12, ac.currentTime, .025); },
   step() { if (ok('step', .1)) { tone('sine', r(230, 290), 110, .09, .13); hiss('lowpass', 900, 200, .06, .06); } },
   hurt(k) { if (ok('hurt', .2)) { tone('square', 300, 90, .16, .10 + .1 * k); tone('sine', 190, 55, .25, .35 + .25 * k); hiss('lowpass', 900, 120, .16, .3 + .4 * k); } },
-  faint() { if (ok('faint', 1)) [420, 330, 262, 175].forEach((f, i) => tone('triangle', f, f * .82, .3, .24, .12 + i * .2)); },
+  // blurlurlurlurl: a run of quick wobbling gulps that sinks and slows down, with bubbles in it
+  faint() { if (!ok('faint', 1)) return; let t = .02; for (let i = 0; i < 17; i++) { const k = i / 16, f = 430 * .24 ** k, d = .052 + .05 * k; tone('sine', f * .72, f * 1.65, d, .42 - .16 * k, t); tone('sawtooth', f * .5, f * .34, d * .9, .07 - .03 * k, t); tone('sine', f * 1.6, f * .7, d * .7, .22 - .1 * k, t + d * .55); if (i % 2) hiss('bandpass', 700 - 420 * k, 260, .05, .22 - .1 * k, 5, t); t += d * 1.12; } tone('sine', 75, 260, .13, .34, t + .1); tone('sine', 90, 330, .09, .24, t + .27); },
+  splat(v = 1) { if (ok('splat', .03)) { hiss('lowpass', r(900, 1400), 160, .13, .34 * v, 1.2); tone('sine', r(210, 280), 62, .12, .3 * v); hiss('bandpass', r(1500, 2300), 500, .06, .12 * v, 3, .02); } },
   jump() { if (ok('jump', .1)) tone('sine', 170, 430, .17, .28); },
   land(v) { if (ok('land', .1)) { tone('sine', 240, 80, .16, .3 * Math.min(1, v)); hiss('lowpass', 700, 150, .1, .25 * Math.min(1, v)); } },
   // air rushing past the blade: swells up, sweeps high, then fades. kind: 0-2 normal swings, 3 jump slash, -1 light swipe
